@@ -112,7 +112,13 @@
   }}
 >
   <h3>{titles[action.type] || action.type}</h3>
-  {#if action.type === 'answer'}<label
+  {#if action.type === 'answer' && view.question?.answer_type === 'select'}<fieldset class="stack">
+      <legend>Выберите ответ</legend>
+      {#each view.question.answer_options || [] as option (option.id)}<label class="check">
+          <input type="radio" name="answer-option" value={option.id} bind:group={text} required />
+          <span>{option.id}. {option.text}</span>
+        </label>{/each}
+    </fieldset>{:else if action.type === 'answer'}<label
       >Текст ответа<textarea
         bind:value={text}
         required

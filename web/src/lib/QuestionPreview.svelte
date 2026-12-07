@@ -44,3 +44,14 @@
   <strong>Ответ ведущего:</strong>
   {question.right.filter(Boolean).join(' / ') || 'Не заполнен'}
 </div>
+{#if question.params.find((p) => p.name === 'answerType')?.value === 'select'}<div
+    class="stack"
+    aria-label="Варианты ответа"
+  >
+    {#each question.params.find((p) => p.name === 'answerOptions')?.params || [] as option}<p
+        class="notice"
+      >
+        <strong>{option.name}.</strong>
+        {(option.items || []).map((item) => item.value).join('\n')}
+      </p>{/each}
+  </div>{/if}

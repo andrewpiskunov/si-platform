@@ -12,6 +12,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"siplatform/internal/blob"
 	"siplatform/internal/library"
+	"siplatform/internal/media"
 	"siplatform/internal/siq"
 )
 
@@ -120,7 +121,7 @@ func (s *Server) draftAsset(w http.ResponseWriter, r *http.Request) {
 }
 func safeMIME(value string) string {
 	switch value {
-	case "image/png", "image/jpeg", "image/webp", "audio/mpeg", "audio/wav", "audio/ogg", "audio/mp4", "video/mp4", "video/webm":
+	case "image/png", "image/jpeg", "image/webp", "audio/mpeg", "audio/wav", "audio/ogg", "audio/mp4", "video/mp4", "video/webm", "text/html":
 		return value
 	default:
 		return "application/octet-stream"
@@ -130,6 +131,9 @@ func (s *Server) serveBlob(w http.ResponseWriter, r *http.Request, key, contentT
 	s.serveBlobAs(w, r, key, contentType, name, "attachment")
 }
 func (s *Server) serveBlobAs(w http.ResponseWriter, r *http.Request, key, contentType, name, disposition string) {
+	if contentType == "text/html" {
+		w.Header().Set("Content-Security-Policy", "sandbox; "+media.HTMLPolicy+"; frame-ancestors 'none'")
+	}
 	if s.options.Objects == nil {
 		appError(w, errors.New("storage unavailable"))
 		return

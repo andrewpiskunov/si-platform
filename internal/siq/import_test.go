@@ -113,7 +113,7 @@ func TestImportDiagnostics(t *testing.T) {
 		{"unknown XML", strings.Replace(v5, "<rounds>", "<custom>secret</custom><rounds>", 1), "unsupported_xml"},
 		{"unknown attr", strings.Replace(v5, "<package ", "<package surprise=\"true\" ", 1), "unsupported_attribute"},
 		{"unknown version", strings.Replace(v5, `version="5.0"`, `version="9.0"`, 1), "unsupported_version"},
-		{"html", strings.Replace(v5, `type="image"`, `type="html"`, 1), "unsupported_content"},
+		{"unknown content", strings.Replace(v5, `type="image"`, `type="binary"`, 1), "unsupported_content"},
 		{"parameter", strings.Replace(v5, `name="question"`, `name="unknown"`, 1), "unsupported_parameter"},
 	}
 	for _, tt := range cases {

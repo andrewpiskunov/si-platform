@@ -22,7 +22,34 @@ function replace(q: Question, name: string, parameter: Parameter | null): Questi
   return next;
 }
 export function setSimpleParameter(q: Question, name: string, value: string): Question {
-  return replace(q, name, value === '' ? null : { name, type: 'simple', value });
+  let next = replace(q, name, value === '' ? null : { name, type: 'simple', value });
+  if (name !== 'answerType') return next;
+  const options = q.params.find((p) => p.name === 'answerOptions')?.params;
+  if (value === 'select' && !options) {
+    next = replace(next, 'answerOptions', {
+      name: 'answerOptions',
+      type: 'group',
+      params: [
+        { name: 'A', type: 'content', items: [{ type: 'text', value: q.right.join(' / ') }] },
+        { name: 'B', type: 'content', items: [{ type: 'text', value: q.wrong?.[0] || '' }] }
+      ]
+    });
+    next.right = ['A'];
+  } else if (value !== 'select' && options) {
+    const label = (option: Parameter) => (option.items || []).map((item) => item.value).join('\n');
+    next.right = q.right.map((id) => {
+      const option = options.find((p) => p.name === id);
+      return option ? label(option) : id;
+    });
+    next.wrong = [
+      ...new Set([
+        ...(q.wrong || []),
+        ...options.filter((p) => !q.right.includes(p.name)).map(label)
+      ])
+    ].filter(Boolean);
+    next = replace(next, 'answerOptions', null);
+  }
+  return next;
 }
 export function setPriceRange(
   q: Question,

@@ -41,6 +41,67 @@ func integrationProcessor(t *testing.T) *Processor {
 	}
 	return p
 }
+
+func TestIntegrationVideoWithLongerAudioTrack(t *testing.T) {
+	p := integrationProcessor(t)
+	source := ffmpegFixture(t, p, "-f", "lavfi", "-i", "testsrc=duration=1:size=160x120:rate=30", "-f", "lavfi", "-i", "sine=duration=1.16:sample_rate=44100", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", "-f", "mp4")
+	result, err := p.Prepare(context.Background(), "video", bytes.NewReader(source), int64(len(source)))
+	if err != nil {
+		t.Fatal("valid audio tail was treated as truncated video", err)
+	}
+	defer result.Close()
+	if result.Prepared.DurationMS < 1150 {
+		t.Fatal("audio tail was lost", result.Prepared.DurationMS)
+	}
+}
+
+func TestIntegrationVideoWithDelayedAudio(t *testing.T) {
+	p := integrationProcessor(t)
+	source := ffmpegFixture(t, p, "-f", "lavfi", "-i", "testsrc=duration=2:size=160x120:rate=30", "-itsoffset", "0.5", "-f", "lavfi", "-i", "sine=duration=1:sample_rate=44100", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart", "-f", "mp4")
+	result, err := p.Prepare(context.Background(), "video", bytes.NewReader(source), int64(len(source)))
+	if err != nil {
+		t.Fatal("valid delayed audio was treated as truncated media", err)
+	}
+	defer result.Close()
+	if result.Prepared.DurationMS < 1900 {
+		t.Fatal("video duration was lost", result.Prepared.DurationMS)
+	}
+}
+
+func TestIntegrationVideoWithDelayedVideoTrack(t *testing.T) {
+	p := integrationProcessor(t)
+	source := ffmpegFixture(t, p, "-itsoffset", "0.5", "-f", "lavfi", "-i", "testsrc=duration=1:size=160x120:rate=30", "-f", "lavfi", "-i", "sine=duration=2:sample_rate=44100", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-fps_mode", "passthrough", "-movflags", "+faststart", "-f", "mp4")
+	result, err := p.Prepare(context.Background(), "video", bytes.NewReader(source), int64(len(source)))
+	if err != nil {
+		t.Fatal("valid delayed video was treated as truncated media", err)
+	}
+	defer result.Close()
+	if result.Prepared.DurationMS < 1900 {
+		t.Fatal("audio tail was lost", result.Prepared.DurationMS)
+	}
+	truncated := source[:len(source)*3/4]
+	partial, err := p.Prepare(context.Background(), "video", bytes.NewReader(truncated), int64(len(truncated)))
+	if partial != nil {
+		partial.Close()
+		t.Fatal("truncated delayed video was accepted")
+	}
+	if Code(err) != "invalid" {
+		t.Fatal("unexpected truncation error", err)
+	}
+}
+
+func TestIntegrationWebMWithDifferentTrackDurations(t *testing.T) {
+	p := integrationProcessor(t)
+	source := ffmpegFixture(t, p, "-f", "lavfi", "-i", "testsrc=duration=2:size=160x120:rate=30", "-f", "lavfi", "-i", "sine=duration=1:sample_rate=48000", "-c:v", "libvpx-vp9", "-c:a", "libopus", "-f", "webm")
+	result, err := p.Prepare(context.Background(), "video", bytes.NewReader(source), int64(len(source)))
+	if err != nil {
+		t.Fatal("valid tracks without individual duration were rejected", err)
+	}
+	defer result.Close()
+	if result.Prepared.DurationMS < 1900 {
+		t.Fatal("video tail was lost", result.Prepared.DurationMS)
+	}
+}
 func fixturePNG(t *testing.T, w, h int) []byte {
 	t.Helper()
 	img := image.NewNRGBA(image.Rect(0, 0, w, h))

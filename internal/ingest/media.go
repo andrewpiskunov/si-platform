@@ -16,7 +16,7 @@ import (
 )
 
 func mediaFolder(kind string) string {
-	return map[string]string{"image": "Images/", "audio": "Audio/", "video": "Video/"}[kind]
+	return map[string]string{"image": "Images/", "audio": "Audio/", "video": "Video/", "html": "Html/"}[kind]
 }
 func archiveKind(name string) string {
 	switch {
@@ -26,6 +26,8 @@ func archiveKind(name string) string {
 		return "audio"
 	case strings.HasPrefix(name, "video/"):
 		return "video"
+	case strings.HasPrefix(name, "html/"):
+		return "html"
 	}
 	return ""
 }
@@ -99,10 +101,16 @@ func (s *Service) processMedia(ctx context.Context, j job, epoch int64) (*librar
 // The same processor and reservation-before-Put path serves SIQ and standalone
 // uploads. Files remain private to the processor until verified blob publication.
 func (s *Service) prepareAsset(ctx context.Context, j job, epoch int64, asset library.Asset, kind string, source io.Reader) (*library.Asset, string) {
-	if s.media == nil {
+	if s.media == nil && kind != "html" {
 		return nil, "media_pending"
 	}
-	result, err := s.media.Prepare(ctx, kind, source, asset.Size)
+	var result *media.Result
+	var err error
+	if kind == "html" {
+		result, err = media.PrepareHTML(ctx, source, asset.Size, "")
+	} else {
+		result, err = s.media.Prepare(ctx, kind, source, asset.Size)
+	}
 	if err != nil {
 		return nil, "media_" + media.Code(err)
 	}

@@ -53,6 +53,8 @@ func ProjectAt(s State, id string, nowMS int64) View {
 			qv.Price = q.Price
 		}
 		if q.Shown {
+			qv.AnswerType = q.Spec.AnswerType
+			qv.AnswerOptions = slices.Clone(q.Spec.AnswerOptions)
 			qv.Text = visibleText(q.Spec.Question, q.ContentIndex, host)
 			if host || q.AnswerRevealed {
 				answer := strings.Join(q.Spec.Right, " / ")

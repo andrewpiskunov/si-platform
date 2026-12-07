@@ -18,7 +18,7 @@ func refreshMediaDiagnostics(d *Draft) {
 	}
 	referenced := map[string]bool{}
 	reference := func(kind, value string) {
-		folder := map[string]string{"image": "Images/", "audio": "Audio/", "video": "Video/"}[kind]
+		folder := map[string]string{"image": "Images/", "audio": "Audio/", "video": "Video/", "html": "Html/"}[kind]
 		if folder != "" {
 			if name, err := assetName(folder + value); err == nil {
 				referenced[name] = true

@@ -19,7 +19,7 @@ func TestPrepareRejectsInvalidInputs(t *testing.T) {
 		size int64
 		code string
 	}{
-		{"html", 1, "unsupported"}, {"image", 0, "invalid"}, {"image", -1, "invalid"}, {"audio", 104857601, "too_large"},
+		{"binary", 1, "unsupported"}, {"image", 0, "invalid"}, {"image", -1, "invalid"}, {"audio", 104857601, "too_large"},
 	}
 	for _, c := range cases {
 		_, err := p.Prepare(context.Background(), c.kind, strings.NewReader("x"), c.size)
@@ -150,6 +150,19 @@ func TestOutputVerificationRejectsTruncatedShortClip(t *testing.T) {
 	out.Format.Name = "mov,mp4,m4a,3gp,3g2,mj2"
 	if err := validateOutput("audio", source, out, false); Code(err) != "invalid" {
 		t.Fatalf("truncated clip accepted: %v", err)
+	}
+}
+
+func TestOutputVerificationAllowsMP3CodecPaddingWithoutHidingTruncation(t *testing.T) {
+	source := metadata{durationMS: 3945, Streams: []probeStream{{Type: "audio", Codec: "mp3", SampleRate: "44100"}}}
+	out := metadata{durationMS: 3900, Streams: []probeStream{{Type: "audio", Codec: "aac"}}}
+	out.Format.Name = "mov,mp4,m4a,3gp,3g2,mj2"
+	if err := validateOutput("audio", source, out, false); err != nil {
+		t.Fatal("MP3 encoder delay/padding rejected", err)
+	}
+	out.durationMS = 3000
+	if err := validateOutput("audio", source, out, false); err == nil {
+		t.Fatal("truncated clip accepted as codec padding")
 	}
 }
 

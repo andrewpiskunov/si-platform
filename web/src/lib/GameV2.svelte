@@ -233,7 +233,21 @@
             </p>{/if}
           {#if view.question.text}<h2>{view.question.text}</h2>{:else if !view.question.media}<h2>
               {stageNames[view.stage.kind] || 'Готовимся к вопросу'}
-            </h2>{/if}{#if view.question.content_total > 1}<p class="helper">
+            </h2>{/if}
+          {#if view.question.answer_options?.length}<div
+              class="stack"
+              aria-label="Варианты ответа"
+              style="text-align:left;width:100%"
+            >
+              {#each view.question.answer_options as option (option.id)}<p
+                  class="notice"
+                  style="margin:0"
+                >
+                  <strong>{option.id}.</strong>
+                  {option.text}
+                </p>{/each}
+            </div>{/if}
+          {#if view.question.content_total > 1}<p class="helper">
               Фрагмент {view.question.content_index + 1} из {view.question.content_total}
             </p>{/if}{#if !isHost && view.question.answer !== undefined}<div
               class="notice"

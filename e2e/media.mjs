@@ -129,6 +129,8 @@ try {
     const c = await request(ownerContext, 'POST', `/rooms/${hostCredentials.room_id}/participants`, { name, role: 'player', invite_token: hostCredentials.invite_token });
     players.push(await newClient(c, name));
   }
+  for (const player of players) await player.page.getByRole('button', { name: 'Готов к игре', exact: true }).click();
+  await host.page.getByText('Готовы 2 из 2', { exact: true }).waitFor();
   let slowSeen = false, failNextMedia = false;
   const slow = new Promise(resolve => { releaseSlow = resolve; });
   await players[1].page.route('**/api/rooms/*/media/*', async route => {

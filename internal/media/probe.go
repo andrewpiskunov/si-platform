@@ -21,6 +21,7 @@ type probeStream struct {
 	Width      int    `json:"width"`
 	Height     int    `json:"height"`
 	Duration   string `json:"duration"`
+	Start      string `json:"start_time"`
 	Frames     string `json:"nb_frames"`
 	SampleRate string `json:"sample_rate"`
 	Channels   int    `json:"channels"`
@@ -30,6 +31,7 @@ type metadata struct {
 	Format  struct {
 		Name     string `json:"format_name"`
 		Duration string `json:"duration"`
+		Start    string `json:"start_time"`
 	} `json:"format"`
 	durationMS    int64
 	width, height int

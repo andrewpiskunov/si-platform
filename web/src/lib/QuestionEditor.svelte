@@ -38,6 +38,32 @@
     onchange(q);
   }
   const copy = () => JSON.parse(JSON.stringify(question)) as Question;
+  function optionText(index: number, value: string) {
+    const q = copy();
+    const option = q.params.find((p) => p.name === 'answerOptions')?.params?.[index];
+    if (option) {
+      option.items = [{ type: 'text', value }];
+      onchange(q);
+    }
+  }
+  function addOption() {
+    const q = copy();
+    const options = q.params.find((p) => p.name === 'answerOptions')?.params;
+    const id = 'ABCDEFGHIJKL'.split('').find((id) => !options?.some((p) => p.name === id));
+    if (options && options.length < 12 && id) {
+      options.push({ name: id, type: 'content', items: [{ type: 'text', value: '' }] });
+      onchange(q);
+    }
+  }
+  function removeOption(index: number) {
+    const q = copy();
+    const options = q.params.find((p) => p.name === 'answerOptions')?.params;
+    if (options && options.length > 2) {
+      const [removed] = options.splice(index, 1);
+      q.right = q.right.filter((id) => id !== removed.name);
+      onchange(q);
+    }
+  }
   function set(field: 'price' | 'type' | 'right' | 'wrong', value: unknown) {
     const q = copy();
     Object.assign(q, { [field]: value });
@@ -181,9 +207,34 @@
         >Формат ответа<select
           value={parameter('answerType')?.value || ''}
           onchange={(event) => simple('answerType', event.currentTarget.value)}
-          ><option value="">По умолчанию</option><option value="text">Текст</option></select
+          ><option value="">По умолчанию</option><option value="text">Текст</option><option
+            value="select">Выбор варианта</option
+          ></select
         ></label
       >
+      {#if parameter('answerType')?.value === 'select'}<fieldset class="stack">
+          <legend>Варианты ответа</legend>
+          {#each parameter('answerOptions')?.params || [] as option, index}<label>
+              {option.name}<input
+                value={(option.items || []).map((item) => item.value).join('\n')}
+                oninput={(event) => optionText(index, event.currentTarget.value)}
+                maxlength="512"
+              />
+            </label><button
+              type="button"
+              class="small ghost"
+              disabled={(parameter('answerOptions')?.params?.length || 0) <= 2}
+              onclick={() => removeOption(index)}
+              aria-label={`Удалить вариант ${option.name}`}>Удалить вариант {option.name}</button
+            >{/each}
+          <button
+            type="button"
+            class="small"
+            disabled={(parameter('answerOptions')?.params?.length || 0) >= 12}
+            onclick={addOption}>＋ Вариант ответа</button
+          >
+          <p class="helper">В поле правильных ответов укажите ID: например, A или B.</p>
+        </fieldset>{/if}
     </div>
   </details>
   <fieldset>

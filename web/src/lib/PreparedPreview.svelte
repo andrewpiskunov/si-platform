@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Asset } from './types.ts';
+  import HtmlContent from './HtmlContent.svelte';
   import { preparedURL } from './media-model.ts';
   let {
     asset,
@@ -18,7 +19,9 @@
 </script>
 
 {#if source && asset.prepared}<div class="prepared-preview">
-    {#if asset.prepared.kind === 'image'}<img
+    {#if asset.prepared.kind === 'html'}<HtmlContent
+        {source}
+      />{:else if asset.prepared.kind === 'image'}<img
         src={source}
         alt={`Предпросмотр ${asset.name}`}
         loading="lazy"

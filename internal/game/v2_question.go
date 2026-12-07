@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"siplatform/internal/packs"
 	"slices"
 	"strings"
 )
@@ -65,6 +66,9 @@ func wagered(q *ActiveQuestion) bool {
 	return false
 }
 func validateQuestion(q QuestionSpec) error {
+	if !packs.ValidAnswerOptions(q.AnswerType, q.AnswerOptions, q.Right) {
+		return Fault("invalid_question")
+	}
 	if !serializedTextFits(q.Theme, 256) {
 		return Fault("invalid_question")
 	}
@@ -370,6 +374,18 @@ func answer(s *State, id, text string, now int64) error {
 	p := submission(q, id)
 	if p == nil || p.Answer != nil || g.Stage.Kind != "collect_answer" && g.Stage.Kind != "collect_answers" || g.Stage.Kind == "collect_answer" && g.Stage.TurnID != id {
 		return Fault("cannot_answer")
+	}
+	if q.Spec.AnswerType == "select" {
+		found := false
+		for _, option := range q.Spec.AnswerOptions {
+			if option.ID == text {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return Fault("invalid_answer_option")
+		}
 	}
 	p.Answer = &text
 	if g.Stage.Kind == "collect_answer" {

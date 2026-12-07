@@ -177,7 +177,7 @@ func compileQuestion(r packs.Round, t packs.Theme, q packs.Question, path string
 			length := 0
 			for i, c := range p.Items {
 				cp := fmt.Sprintf("%s.items[%d]", pp, i)
-				if c.Type == "image" || c.Type == "audio" || c.Type == "video" {
+				if c.Type == "image" || c.Type == "audio" || c.Type == "video" || c.Type == "html" {
 					if lookup == nil {
 						return bad("game_media_pending", cp, "Медиа требует подготовки перед игрой")
 					}
@@ -216,6 +216,8 @@ func compileQuestion(r packs.Round, t packs.Theme, q packs.Question, path string
 			} else {
 				out.Answer = steps
 			}
+		case "answerOptions":
+			// The complete group is validated together with answerType and Right below.
 		case "price":
 			if out.Type != "secret" || p.Type != "numberSet" || p.NumberSet == nil || p.Value != "" || len(p.Params) > 0 || len(p.Items) > 0 {
 				return bad("game_parameter", pp, "Цена секрета должна быть диапазоном numberSet")
@@ -259,14 +261,20 @@ func compileQuestion(r packs.Round, t packs.Theme, q packs.Question, path string
 				}
 				out.AnswerSeconds = seconds
 			case "answerType":
-				if p.Value != "" && p.Value != "text" {
-					return bad("game_parameter", pp, "Поддерживается текстовый ответ")
+				if p.Value != "" && p.Value != "text" && p.Value != "select" {
+					return bad("game_parameter", pp, "Поддерживается текстовый ответ или выбор варианта")
 				}
+				out.AnswerType = p.Value
 			}
 		default:
 			return bad("game_parameter", pp, "Дополнительный параметр не поддерживается игровыми правилами")
 		}
 	}
+	options, err := packs.Choices(q)
+	if err != nil {
+		return bad("game_answer_options", ".params.answerOptions", err.Error())
+	}
+	out.AnswerOptions = options
 	textLength := 0
 	for _, s := range out.Question {
 		textLength += len(strings.TrimSpace(s.Text))

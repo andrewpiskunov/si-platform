@@ -1,5 +1,9 @@
 package game
 
+import "siplatform/internal/packs"
+
+type AnswerOption = packs.AnswerOption
+
 // Rules is the versioned, per-question rules snapshot. Durations are seconds.
 type Rules struct {
 	AutoOpen          bool   `json:"auto_open,omitempty"`
@@ -30,18 +34,20 @@ type PriceRange struct {
 	Step    int64 `json:"step"`
 }
 type QuestionSpec struct {
-	ID            string      `json:"id"`
-	RoundID       string      `json:"round_id"`
-	ThemeID       string      `json:"theme_id"`
-	Theme         string      `json:"theme"`
-	Type          string      `json:"type"`
-	Price         int64       `json:"price"`
-	Question      []TextStep  `json:"question"`
-	Answer        []TextStep  `json:"answer"`
-	Right         []string    `json:"right"`
-	SelectionMode string      `json:"selection_mode,omitempty"`
-	PriceRange    *PriceRange `json:"price_range,omitempty"`
-	AnswerSeconds int         `json:"answer_seconds,omitempty"`
+	AnswerType    string         `json:"answer_type,omitempty"`
+	AnswerOptions []AnswerOption `json:"answer_options,omitempty"`
+	ID            string         `json:"id"`
+	RoundID       string         `json:"round_id"`
+	ThemeID       string         `json:"theme_id"`
+	Theme         string         `json:"theme"`
+	Type          string         `json:"type"`
+	Price         int64          `json:"price"`
+	Question      []TextStep     `json:"question"`
+	Answer        []TextStep     `json:"answer"`
+	Right         []string       `json:"right"`
+	SelectionMode string         `json:"selection_mode,omitempty"`
+	PriceRange    *PriceRange    `json:"price_range,omitempty"`
+	AnswerSeconds int            `json:"answer_seconds,omitempty"`
 }
 type ThemeSpec struct {
 	ID         string `json:"id"`
@@ -155,18 +161,20 @@ type RoundView struct {
 	Type string `json:"type"`
 }
 type QuestionView struct {
-	Media        *MediaView `json:"media,omitempty"`
-	ID           string     `json:"id"`
-	InstanceID   string     `json:"instance_id"`
-	Type         string     `json:"type"`
-	Theme        string     `json:"theme"`
-	Price        int64      `json:"price"`
-	Text         string     `json:"text"`
-	Answer       *string    `json:"answer,omitempty"`
-	ContentIndex int        `json:"content_index"`
-	ContentTotal int        `json:"content_total"`
-	AnswerIndex  int        `json:"answer_index"`
-	AnswerTotal  int        `json:"answer_total"`
+	AnswerType    string         `json:"answer_type,omitempty"`
+	AnswerOptions []AnswerOption `json:"answer_options,omitempty"`
+	Media         *MediaView     `json:"media,omitempty"`
+	ID            string         `json:"id"`
+	InstanceID    string         `json:"instance_id"`
+	Type          string         `json:"type"`
+	Theme         string         `json:"theme"`
+	Price         int64          `json:"price"`
+	Text          string         `json:"text"`
+	Answer        *string        `json:"answer,omitempty"`
+	ContentIndex  int            `json:"content_index"`
+	ContentTotal  int            `json:"content_total"`
+	AnswerIndex   int            `json:"answer_index"`
+	AnswerTotal   int            `json:"answer_total"`
 }
 type PlayerView struct {
 	ID              string `json:"id"`

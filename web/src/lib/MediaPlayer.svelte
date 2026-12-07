@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from 'svelte';
+  import HtmlContent from './HtmlContent.svelte';
   import { api, errorText, bytes } from './api.ts';
   import {
     actionFor,
@@ -210,9 +211,13 @@
 <section class="media-player stack" aria-label="Медиафрагмент">
   <div class="row between">
     <span class="helper"
-      >{media.kind === 'image' ? 'Изображение' : media.kind === 'audio' ? 'Аудио' : 'Видео'} · {bytes(
-        media[quality].size
-      )}</span
+      >{media.kind === 'html'
+        ? 'HTML'
+        : media.kind === 'image'
+          ? 'Изображение'
+          : media.kind === 'audio'
+            ? 'Аудио'
+            : 'Видео'} · {bytes(media[quality].size)}</span
     ><label
       >Качество медиа<select bind:value={quality}
         ><option value="standard">Обычное</option><option value="economy">Экономное</option></select
@@ -220,7 +225,12 @@
     >
   </div>
   <div class="media-frame" class:media-waiting={!show}>
-    {#if url}{#if media.kind === 'image'}<img
+    {#if url}{#if media.kind === 'html'}{#key url}<HtmlContent
+            source={url}
+            concealed={!show}
+            onready={ready}
+            onerror={failed}
+          />{/key}{:else if media.kind === 'image'}<img
           bind:this={imageElement}
           src={url}
           alt="Изображение текущего фрагмента"

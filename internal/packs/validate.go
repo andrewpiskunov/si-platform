@@ -82,14 +82,17 @@ func Validate(d Document) []Issue {
 					}
 					names[p.Name] = true
 					switch p.Name {
-					case "question", "answer", "theme", "price", "selectionMode", "answerDuration", "answerType":
+					case "question", "answer", "theme", "price", "selectionMode", "answerDuration", "answerType", "answerOptions":
 					default:
 						add("unsupported_parameter", pp, "Неизвестный параметр: "+p.Name)
 					}
-					if p.Name == "answerType" && p.Value != "" && p.Value != "text" {
-						add("unsupported_answer_type", pp, "Поддерживается текстовый ответ")
+					if p.Name == "answerType" && p.Value != "" && p.Value != "text" && p.Value != "select" {
+						add("unsupported_answer_type", pp, "Поддерживается текстовый ответ или выбор варианта")
 					}
 					validateParameter(p, pp, 0, add)
+				}
+				if _, err := Choices(q); err != nil {
+					add("invalid_answer_options", qp+".params.answerOptions", err.Error())
 				}
 			}
 		}
@@ -136,6 +139,10 @@ func validateParameter(p Parameter, path string, depth int, add func(string, str
 		cp := fmt.Sprintf("%s.items[%d]", path, i)
 		switch c.Type {
 		case "text", "image", "audio", "video":
+		case "html":
+			if !c.IsRef {
+				add("unsupported_content", cp, "HTML должен ссылаться на локальный файл пакета")
+			}
 		default:
 			add("unsupported_content", cp, "Неизвестный или исполняемый тип содержимого: "+c.Type)
 		}

@@ -355,7 +355,7 @@ func mediaIssues(doc packs.Document, assets []Asset) []packs.Issue {
 				issues = append(issues, packs.Issue{Severity: "error", Code: "external_media", Path: loc, Message: "Внешнее медиа нужно заменить проверенной локальной копией"})
 				continue
 			}
-			folder := map[string]string{"image": "Images/", "audio": "Audio/", "video": "Video/"}[c.Type]
+			folder := map[string]string{"image": "Images/", "audio": "Audio/", "video": "Video/", "html": "Html/"}[c.Type]
 			key, err := canonicalName(folder + c.Value)
 			if err != nil || !available[key] {
 				issues = append(issues, packs.Issue{Severity: "error", Code: "missing_media", Path: loc, Message: "Файл медиа отсутствует или имеет недопустимое имя"})

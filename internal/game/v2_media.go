@@ -7,6 +7,11 @@ func (m MediaSpec) Validate() error {
 	}
 	mime := ""
 	switch m.Kind {
+	case "html":
+		mime = "text/html"
+		if m.DurationMS != 0 || m.Width != 0 || m.Height != 0 || m.Standard.Size > (2<<20)+1024 || m.Economy.Size > (2<<20)+1024 {
+			return Fault("invalid_media")
+		}
 	case "image":
 		mime = "image/png"
 		if m.DurationMS != 0 || m.Width < 1 || m.Height < 1 || m.Width > 16000000 || m.Height > 16000000 || int64(m.Width)*int64(m.Height) > 16000000 {

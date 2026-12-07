@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -62,6 +63,9 @@ type Processor struct {
 type runtimeFile struct{ source, target string }
 
 func (p *Processor) Prepare(ctx context.Context, kind string, source io.Reader, size int64) (*Result, error) {
+	if kind == "html" {
+		return PrepareHTML(ctx, source, size, p.options.Directory)
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, mediaError(Code(err))
 	}
@@ -263,7 +267,7 @@ func (b *boundedBuffer) Bytes() []byte { return b.buffer.Bytes() }
 func (b *boundedBuffer) Len() int      { return b.buffer.Len() }
 
 func (p *Processor) probe(ctx context.Context, input, output, path, kind string) (metadata, error) {
-	args := []string{"-v", "error", "-max_alloc", "67108864", "-threads", "1", "-probesize", "5242880", "-analyzeduration", "5000000", "-protocol_whitelist", "file", "-format_whitelist", demuxers, "-show_entries", "format=format_name,duration:stream=codec_type,codec_name,width,height,duration,nb_frames,sample_rate,channels", "-of", "json", path}
+	args := []string{"-v", "error", "-max_alloc", "67108864", "-threads", "1", "-probesize", "5242880", "-analyzeduration", "5000000", "-protocol_whitelist", "file", "-format_whitelist", demuxers, "-show_entries", "format=format_name,duration,start_time:stream=codec_type,codec_name,width,height,duration,start_time,nb_frames,sample_rate,channels", "-of", "json", path}
 	b, err := p.run(ctx, p.options.FFprobe, input, output, args)
 	if err != nil {
 		return metadata{}, err
@@ -276,11 +280,47 @@ func inputArgs(path string) []string {
 }
 
 func (p *Processor) decode(ctx context.Context, input, output, path, kind string, meta metadata) error {
+	if len(meta.Streams) == 0 {
+		return mediaError("invalid")
+	}
+	// FFmpeg's aggregate progress follows its primary stream. Video and audio
+	// may end at different timestamps; decode each stream against its own clock.
+	var latestEnd int64
+	for index, stream := range meta.Streams {
+		part := meta
+		part.Streams = []probeStream{stream}
+		part.durationMS = 0
+		if seconds, err := strconv.ParseFloat(stream.Duration, 64); err == nil && seconds > 0 && seconds <= 600 {
+			part.durationMS = int64(math.Ceil(seconds * 1000))
+		}
+		offset, err := streamOffset(part)
+		if err != nil {
+			return err
+		}
+		length, err := p.decodeStream(ctx, input, output, path, kind, part, index, offset)
+		if err != nil {
+			return err
+		}
+		latestEnd = max(latestEnd, (length+offset)/1000)
+	}
+	if kind != "image" && difference(latestEnd, meta.durationMS) > mediaDurationTolerance(meta) {
+		return mediaError("invalid")
+	}
+	return nil
+}
+
+func (p *Processor) decodeStream(ctx context.Context, input, output, path, kind string, meta metadata, index int, offset int64) (int64, error) {
 	args := inputArgs(path)
-	args = append(args, "-map", "0", "-threads", "1", "-progress", "pipe:1", "-nostats", "-f", "null", "/dev/null")
+	args = append(args, "-map", fmt.Sprintf("0:%d", index))
+	// Normalize audio only for this validation pass. Transcoding keeps A/V
+	// timing; video progress retains frame duration without a setpts filter.
+	if meta.Streams[0].Type == "audio" {
+		args = append(args, "-af", "asetpts=PTS-STARTPTS")
+	}
+	args = append(args, "-threads", "1", "-progress", "pipe:1", "-nostats", "-f", "null", "/dev/null")
 	b, err := p.run(ctx, p.options.FFmpeg, input, output, args)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	var duration, frames int64
 	ended := false
@@ -300,7 +340,7 @@ func (p *Processor) decode(ctx context.Context, input, output, path, kind string
 			}
 			v, e := strconv.ParseInt(value, 10, 64)
 			if e != nil {
-				return mediaError("invalid")
+				return 0, mediaError("invalid")
 			}
 			if v > duration {
 				duration = v
@@ -308,7 +348,7 @@ func (p *Processor) decode(ctx context.Context, input, output, path, kind string
 		case "frame":
 			v, e := strconv.ParseInt(value, 10, 64)
 			if e != nil {
-				return mediaError("invalid")
+				return 0, mediaError("invalid")
 			}
 			if v > frames {
 				frames = v
@@ -316,21 +356,39 @@ func (p *Processor) decode(ctx context.Context, input, output, path, kind string
 		}
 	}
 	if !ended {
-		return mediaError("invalid")
+		return 0, mediaError("invalid")
 	}
 	if kind == "image" {
 		if frames != 1 {
-			return mediaError("unsupported")
+			return 0, mediaError("unsupported")
 		}
-		return nil
+		return 0, nil
+	}
+	if meta.Streams[0].Type == "video" {
+		// FFmpeg removes the container start but retains a track's offset.
+		duration -= offset
 	}
 	if duration > int64(maxDuration/time.Microsecond) {
-		return mediaError("too_long")
+		return 0, mediaError("too_long")
 	}
-	if duration <= 0 || difference(duration/1000, meta.durationMS) > durationTolerance(meta.durationMS) {
-		return mediaError("invalid")
+	if duration <= 0 || (meta.durationMS > 0 && difference(duration/1000, meta.durationMS) > mediaDurationTolerance(meta)) {
+		return 0, mediaError("invalid")
 	}
-	return nil
+	return duration, nil
+}
+
+func streamOffset(meta metadata) (int64, error) {
+	stream := meta.Streams[0]
+	if stream.Start == "" || stream.Start == "N/A" || meta.Format.Start == "" || meta.Format.Start == "N/A" {
+		return 0, nil
+	}
+	start, startErr := strconv.ParseFloat(stream.Start, 64)
+	containerStart, containerErr := strconv.ParseFloat(meta.Format.Start, 64)
+	offset := start - containerStart
+	if startErr != nil || containerErr != nil || math.IsNaN(offset) || math.IsInf(offset, 0) || math.Abs(offset) > maxDuration.Seconds() {
+		return 0, mediaError("invalid")
+	}
+	return int64(math.Round(offset * 1e6)), nil
 }
 
 func (p *Processor) transcodeArgs(kind string, meta metadata, economy bool, path string) []string {
@@ -371,7 +429,7 @@ func validateOutput(kind string, source, out metadata, economy bool) error {
 		}
 	}
 	if kind != "image" {
-		if out.Format.Name != "mov,mp4,m4a,3gp,3g2,mj2" || difference(out.durationMS, source.durationMS) > durationTolerance(source.durationMS) {
+		if out.Format.Name != "mov,mp4,m4a,3gp,3g2,mj2" || difference(out.durationMS, source.durationMS) > mediaDurationTolerance(source) {
 			return mediaError("invalid")
 		}
 	}
@@ -407,4 +465,18 @@ func difference(a, b int64) int64 {
 // Permit codec packet rounding, but never hide truncation of a short clip.
 func durationTolerance(durationMS int64) int64 {
 	return min(int64(250), max(int64(25), durationMS/100))
+}
+
+func mediaDurationTolerance(meta metadata) int64 {
+	tolerance := durationTolerance(meta.durationMS)
+	for _, stream := range meta.Streams {
+		// MP3's encoded duration includes encoder delay and end padding. Bound
+		// that allowance by two 1152-sample frames, not a blanket relaxation.
+		if stream.Codec == "mp3" {
+			if rate, err := strconv.ParseInt(stream.SampleRate, 10, 64); err == nil && rate > 0 {
+				tolerance = max(tolerance, (2*1152*1000+rate-1)/rate)
+			}
+		}
+	}
+	return tolerance
 }

@@ -63,7 +63,7 @@ export class CurrentResource {
   }
 }
 export function assetReference(asset: Asset): string {
-  return asset.name.replace(/^(images|audio|video)\//i, '');
+  return asset.name.replace(/^(images|audio|video|html)\//i, '');
 }
 export function readyAssets(assets: Asset[], kind: string): Asset[] {
   return assets.filter(

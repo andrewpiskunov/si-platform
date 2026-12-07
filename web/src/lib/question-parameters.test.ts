@@ -48,3 +48,37 @@ test('editing answer explanation changes only answer content, preserving correct
     false
   );
 });
+test('select format creates editable options and preserves the existing answer as an option', () => {
+  const selected = setSimpleParameter(original, 'answerType', 'select');
+  assert.deepEqual(selected.right, ['A']);
+  assert.deepEqual(selected.params.find((p) => p.name === 'answerOptions')?.params, [
+    { name: 'A', type: 'content', items: [{ type: 'text', value: 'Answer' }] },
+    { name: 'B', type: 'content', items: [{ type: 'text', value: '' }] }
+  ]);
+  assert.deepEqual(original.right, ['Answer']);
+});
+test('returning from choice to text preserves answer labels and removes choice parameters', () => {
+  const selected = structuredClone(original);
+  selected.right = ['A'];
+  selected.params.push(
+    { name: 'answerType', value: 'select' },
+    {
+      name: 'answerOptions',
+      type: 'group',
+      params: [
+        { name: 'A', type: 'content', items: [{ type: 'text', value: 'Художник' }] },
+        { name: 'B', type: 'content', items: [{ type: 'text', value: 'Нейросеть' }] }
+      ]
+    }
+  );
+  for (const mode of ['', 'text']) {
+    const result = setSimpleParameter(selected, 'answerType', mode);
+    assert.deepEqual(result.right, ['Художник']);
+    assert.deepEqual(result.wrong, ['Нейросеть']);
+    assert.equal(
+      result.params.some((p) => p.name === 'answerOptions'),
+      false
+    );
+    assert.deepEqual(result.params[1], original.params[1]);
+  }
+});

@@ -25,6 +25,11 @@ func preparedSize(asset Asset) (int64, error) {
 	expectedMIME := ""
 	folder := ""
 	switch p.Kind {
+	case "html":
+		expectedMIME, folder = "text/html", "html/"
+		if p.DurationMS != 0 || p.Width != 0 || p.Height != 0 || asset.Size > media.HTMLMaxBytes || p.Standard.Size > media.HTMLMaxBytes+1024 || p.Economy.Size > media.HTMLMaxBytes+1024 {
+			return 0, ErrInvalid
+		}
 	case "image":
 		expectedMIME = "image/png"
 		folder = "images/"
@@ -76,7 +81,7 @@ func MediaLookup(assets []Asset) playpack.AssetLookup {
 		indexed[name] = asset
 	}
 	return func(kind, reference string) (game.MediaSpec, error) {
-		folder := map[string]string{"image": "Images/", "audio": "Audio/", "video": "Video/"}[kind]
+		folder := map[string]string{"image": "Images/", "audio": "Audio/", "video": "Video/", "html": "Html/"}[kind]
 		if folder == "" {
 			return game.MediaSpec{}, ErrInvalid
 		}

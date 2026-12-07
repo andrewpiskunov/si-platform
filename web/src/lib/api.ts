@@ -87,6 +87,7 @@ const errors: Record<string, string> = {
   buzzer_closed: 'Кнопка ещё не открыта или уже закрылась.',
   cannot_buzz: 'Нажатие сейчас недоступно.',
   cannot_answer: 'Приём ответов завершён.',
+  invalid_answer_option: 'Выберите один из предложенных вариантов ответа.',
   finished: 'Игра уже завершена.',
   command_conflict: 'Это действие уже отправлено с другими данными.'
 };

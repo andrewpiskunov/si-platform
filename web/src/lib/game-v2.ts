@@ -75,6 +75,8 @@ export interface SessionView {
   stage: Stage;
   round?: { id: string; name: string; type: string };
   question?: {
+    answer_type?: 'text' | 'select';
+    answer_options?: { id: string; text: string }[];
     media?: MediaView;
     id: string;
     instance_id: string;
